@@ -39,8 +39,12 @@ namespace FlipPix.UI.ViewModels.Video
                 }
             }
 
-            if (beats.Any(b => b.HasDialogue))
-                AddLog("⚠ Long Form: per-beat dialogue is not lip-synced yet — the beats render with generated sound.");
+            var voiced = beats.Count(b => b.HasDialogue);
+            var unvoiced = beats.Count(b => !b.HasDialogue && !string.IsNullOrWhiteSpace(b.LineText));
+            if (voiced > 0)
+                AddLog($"Long Form: {voiced} beat(s) lip-locked to their voiced dialogue on one story soundtrack.");
+            if (unvoiced > 0)
+                AddLog($"Long Form: {unvoiced} beat(s) have a line but no voice file — H3 speaks it in its own voice.");
             if (FaceRefine || RepairHandoffFace)
                 AddLog("Long Form: face restore and ✨ face refine are hand-off tools and are skipped; the opening image rides along on every beat instead.");
 
@@ -49,8 +53,13 @@ namespace FlipPix.UI.ViewModels.Video
             {
                 var beat = beats[i];
                 if (beat.Seed <= 0) beat.Seed = i == 0 ? BaseSeed : NewSeed();
-                shots.Add(new LongFormShot($"beat_{i + 1:D2}", ComposeBeatPrompt(beat, i, beats.Count, hasIdentityImage: false),
-                                           SecondsFor(beat), beat.Seed));
+                // Every beat's dialogue goes up, the saved ones too: the soundtrack covers the whole story.
+                string? dialogue;
+                try { dialogue = await UploadDialogueAsync(beat, ct); }
+                catch { beat.State = FflfBeatState.Failed; beat.Status = "dialogue upload failed"; throw; }
+                var prompt = ComposeBeatPrompt(beat, i, beats.Count, hasIdentityImage: false);
+                if (dialogue != null) prompt = FflfGraph.WithDialogueDirection(prompt);
+                shots.Add(new LongFormShot($"beat_{i + 1:D2}", prompt, SecondsFor(beat), beat.Seed, dialogue));
             }
 
             var loras = new List<MiniMaxI2VLora>();

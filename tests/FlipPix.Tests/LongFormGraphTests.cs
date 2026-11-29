@@ -121,6 +121,63 @@ public class LongFormGraphTests
     }
 
     [Fact]
+    public void RawFrames_RoundsUpToTheH3Grid()
+    {
+        Assert.Equal(107, LongFormGraph.RawFrames(4));      // 96 → 17·6+5
+        Assert.Equal(175, LongFormGraph.RawFrames(6.625));  // 159 → 17·10+5
+        Assert.Equal(5, LongFormGraph.RawFrames(0.1));
+        Assert.Equal(22, LongFormGraph.RawFrames(22 / 24.0)); // already on the grid
+        Assert.Equal(new[] { 107, 136, 153 }, LongFormGraph.DeliveredFrames(Story().Shots));
+    }
+
+    [Fact]
+    public void Build_WithoutDialogueHasNoSoundtrack()
+    {
+        var g = LongFormGraph.Build(Story());
+        Assert.False(g.ContainsKey(LongFormGraph.DialogueTimeline));
+        Assert.False(Inputs(g, "lf_loop_start").ContainsKey("source_timeline"));
+        Assert.All(Shots(g), s => Assert.Null(s!["lock_source_audio"]));
+    }
+
+    [Fact]
+    public void Build_LocksOnlyTheVoicedBeatsToOneStorySoundtrack()
+    {
+        var story = Story() with
+        {
+            Shots = new[]
+            {
+                new LongFormShot("beat_01", "A crouches by the apples.", 4, 11),
+                new LongFormShot("beat_02", "A springs up.", 5, 22, "beat02_line.wav"),
+                new LongFormShot("beat_03", "B stumbles.", 6, 33),
+            },
+        };
+        var g = LongFormGraph.Build(story);
+        AssertLinksResolve(g);
+
+        var shots = Shots(g);
+        Assert.Null(shots[0]!["lock_source_audio"]);
+        Assert.True(shots[1]!["lock_source_audio"]!.GetValue<bool>());
+        Assert.Null(shots[2]!["lock_source_audio"]);
+        // The chain still generates its sound; only the voiced beat is locked.
+        Assert.Equal("Generate audio", Inputs(g, "lf_profile")["audio_profile"]!.GetValue<string>());
+
+        Assert.Equal(LongFormGraph.DialogueTimeline, Source(g, "lf_loop_start", "source_timeline"));
+        Assert.Equal(LongFormGraph.DialogueTimeline, Source(g, "lf_preflight", "source_timeline"));
+        Assert.Equal("beat02_line.wav", Inputs(g, "lf_dlg_2_load")["audio"]!.GetValue<string>());
+
+        // Each beat's stretch of the track is the frames it delivers: 107, 136 and 153 at 24 fps.
+        Assert.Equal(Math.Round(107 / 24.0, 6), Inputs(g, "lf_dlg_1_quiet")["duration"]!.GetValue<double>());
+        Assert.Equal(Math.Round(136 / 24.0, 6), Inputs(g, "lf_dlg_2_fit")["duration"]!.GetValue<double>());
+        Assert.Equal(Math.Round(153 / 24.0, 6), Inputs(g, "lf_dlg_3_quiet")["duration"]!.GetValue<double>());
+        // In story order: beat 1, then beat 2's line, then beat 3, then a little tail.
+        Assert.Equal("lf_dlg_1_quiet", Source(g, "lf_dlg_2_join", "audio1"));
+        Assert.Equal("lf_dlg_2_fit", Source(g, "lf_dlg_2_join", "audio2"));
+        Assert.Equal("lf_dlg_2_join", Source(g, "lf_dlg_3_join", "audio1"));
+        Assert.Equal("lf_dlg_3_join", Source(g, "lf_dlg_track", "audio1"));
+        Assert.Equal("lf_dlg_track", Source(g, LongFormGraph.DialogueTimeline, "source_audio"));
+    }
+
+    [Fact]
     public void ComposeH3Prompt_ContinuationMakesPictureOneAReferenceOnly()
     {
         var cast = new List<FflfGraph.H3CastMember> { new("A", "on the left", "dark wavy hair", "teal sports bra") };

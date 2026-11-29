@@ -221,9 +221,12 @@ namespace FlipPix.UI.ViewModels.Video
             // PikaFlex sends only the start frame: no <Picture 2> or sheets to point at.
             var pika = UsePikaFlex;
             // Long Form: <Picture 1> is the opening image on every beat (no separate identity picture), the sheets after it.
+            // The chain generates its own sound, so the beat's line (Story Engine dialogue, voiced or not) goes in the
+            // prompt for H3 to speak — there is no voice file to lock the lips to.
             if (UseLongForm)
                 return FflfGraph.ComposeH3Prompt(beat.Text, SecondsFor(beat), StyleText, SettingText, FflfGraph.H3Cast(people, WardrobeText),
-                                                 hasIdentityImage: false, index == 0, _runSheets.Select(r => r.Label).ToList(), spokenLine: null,
+                                                 hasIdentityImage: false, index == 0, _runSheets.Select(r => r.Label).ToList(),
+                                                 spokenLine: string.IsNullOrWhiteSpace(beat.LineText) ? null : beat.LineText,
                                                  continuesChain: true);
             return FflfGraph.ComposeH3Prompt(beat.Text, SecondsFor(beat), StyleText, SettingText, FflfGraph.H3Cast(people, WardrobeText),
                                              hasIdentityImage && !pika, index == 0, pika ? null : _runSheets.Select(r => r.Label).ToList(), spoken);

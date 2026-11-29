@@ -8,8 +8,12 @@ using FlipPix.UI.ViewModels.Video;
 
 namespace FlipPix.UI.Services
 {
-    /// <summary>One beat of a Long Form chain: its prompt, the seconds it delivers and its seed.</summary>
-    public sealed record LongFormShot(string Id, string Prompt, double Seconds, long Seed);
+    /// <summary>One beat of a Long Form chain: its prompt, the seconds it delivers and its seed, plus its voiced
+    /// dialogue (an uploaded input audio file) when the beat's lips are locked to one.</summary>
+    public sealed record LongFormShot(string Id, string Prompt, double Seconds, long Seed, string? Dialogue = null)
+    {
+        public bool HasDialogue => !string.IsNullOrWhiteSpace(Dialogue);
+    }
 
     /// <summary>Everything a Long Form run needs, already uploaded to the server.</summary>
     public sealed record LongFormRender
@@ -75,22 +79,46 @@ namespace FlipPix.UI.Services
             Sampler = "lf_sampler", Noise = "lf_noise", Sample = "lf_sample", Decode = "lf_decode", DecodeAudio = "lf_decode_audio",
             Trim = "lf_trim", Save = "lf_save", Review = "lf_review", LoopEnd = "lf_loop_end";
 
-        /// <summary>The Plan's JSON: every beat, its delivered seconds plus the carried prefix (beats 2+), and its seed.</summary>
+        /// <summary>The frames carried into each beat after the first (Color-Stable Drift AV's context length).</summary>
+        public const int CarriedFrames = 39;
+
+        /// <summary>The Plan's JSON: every beat, its delivered seconds plus the carried prefix (beats 2+), and its seed.
+        /// A beat with voiced dialogue locks its audio to its window of the dialogue track (<c>lock_source_audio</c>);
+        /// the others keep generating their own sound.</summary>
         public static string PlanJson(IReadOnlyList<LongFormShot> shots, int steps)
         {
             var plan = new JsonObject
             {
                 ["defaults"] = new JsonObject { ["steps"] = steps },
-                ["shots"] = new JsonArray(shots.Select((s, i) => (JsonNode)new JsonObject
+                ["shots"] = new JsonArray(shots.Select((s, i) =>
                 {
-                    ["id"] = s.Id,
-                    ["duration_seconds"] = Math.Round(s.Seconds + (i > 0 ? CarriedSeconds : 0), 3),
-                    ["seed"] = s.Seed,
-                    ["prompt"] = s.Prompt,
+                    var shot = new JsonObject
+                    {
+                        ["id"] = s.Id,
+                        ["duration_seconds"] = PlanSeconds(s, i),
+                        ["seed"] = s.Seed,
+                        ["prompt"] = s.Prompt,
+                    };
+                    if (s.HasDialogue) shot["lock_source_audio"] = true;
+                    return (JsonNode)shot;
                 }).ToArray()),
             };
             return plan.ToJsonString(new JsonSerializerOptions { WriteIndented = true });
         }
+
+        private static double PlanSeconds(LongFormShot s, int index) => Math.Round(s.Seconds + (index > 0 ? CarriedSeconds : 0), 3);
+
+        /// <summary>The chain's frame count for a duration: rounded up to H3's 17k+5 grid, as the Plan does.</summary>
+        public static int RawFrames(double seconds)
+        {
+            var requested = Math.Max(5, (int)Math.Ceiling(seconds * 24 - 1e-9));
+            return requested + ((5 - requested % 17) % 17 + 17) % 17;
+        }
+
+        /// <summary>The frames each beat delivers to the film (its raw frames less the carried prefix after beat 1) —
+        /// the stretch of the dialogue track that is that beat's.</summary>
+        public static IReadOnlyList<int> DeliveredFrames(IReadOnlyList<LongFormShot> shots) =>
+            shots.Select((s, i) => RawFrames(PlanSeconds(s, i)) - (i > 0 ? CarriedFrames : 0)).ToList();
 
         public static JsonObject Build(LongFormRender r)
         {
@@ -154,14 +182,21 @@ namespace FlipPix.UI.Services
             // Resuming: the earlier beats' prompts may be reworded (the cast is re-read), which must not refuse the
             // checkpoints they were rendered with; their files are still checked.
             var verify = start == 1;
-            Node(Preflight, "MiniMaxH3ChainPreflight", "Long Form: preflight", new JsonObject
+            var preflight = new JsonObject
             {
                 ["plan"] = Link(Plan), ["start_clip"] = start, ["scene_range"] = string.Empty, ["verify_resume_history"] = verify,
-            });
-            Node(LoopStart, "MiniMaxH3ChainLoopStart", "Long Form: loop start", new JsonObject
+            };
+            var loopStart = new JsonObject
             {
                 ["plan"] = Link(Preflight), ["start_clip"] = start, ["scene_range"] = string.Empty, ["verify_resume_history"] = verify,
-            });
+            };
+            if (AddDialogueTrack(g, r.Shots) is { } timeline)
+            {
+                preflight["source_timeline"] = timeline.DeepClone();
+                loopStart["source_timeline"] = timeline;
+            }
+            Node(Preflight, "MiniMaxH3ChainPreflight", "Long Form: preflight", preflight);
+            Node(LoopStart, "MiniMaxH3ChainLoopStart", "Long Form: loop start", loopStart);
             Node(Current, "MiniMaxH3ChainCurrent", "Long Form: current beat", new JsonObject
             {
                 ["state"] = Link(LoopStart, 1), ["align_audio_reference"] = false,
@@ -251,6 +286,72 @@ namespace FlipPix.UI.Services
 
             CharacterSwapGraph.AddClipPreview(g, ClipPreviewPrefix);
             return g;
+        }
+
+        public const string DialogueTimeline = "lf_dialogue_timeline";
+        private const int DialogueSampleRate = 32000;
+        /// <summary>Silence after the last beat, so rounding in the track never leaves it a hair short of the chain.</summary>
+        private const double DialogueTailSeconds = 1.0;
+
+        /// <summary>
+        /// One soundtrack for the whole story, as the chain's Source Timeline: each beat's stretch of the film
+        /// (<see cref="DeliveredFrames"/>) holds its dialogue, padded with silence and cut to fit, or silence when the
+        /// beat has none. The beats whose Plan entry locks source audio take their window of it into the latent's audio
+        /// half (lips drawn to the words, like the per-beat dialogue lock); the rest generate their sound as before,
+        /// and the film is assembled from what each beat ended up with. Returns null when no beat has dialogue.
+        /// </summary>
+        private static JsonArray? AddDialogueTrack(JsonObject g, IReadOnlyList<LongFormShot> shots)
+        {
+            if (!shots.Any(s => s.HasDialogue)) return null;
+            void Node(string id, string cls, string title, JsonObject inputs) =>
+                g[id] = new JsonObject { ["class_type"] = cls, ["_meta"] = new JsonObject { ["title"] = title }, ["inputs"] = inputs };
+            JsonArray Silence(string id, string title, double seconds)
+            {
+                Node(id, "EmptyAudio", title, new JsonObject { ["duration"] = seconds, ["sample_rate"] = DialogueSampleRate, ["channels"] = 2 });
+                return Link(id);
+            }
+
+            var delivered = DeliveredFrames(shots);
+            JsonArray? track = null;
+            for (var i = 0; i < shots.Count; i++)
+            {
+                var n = i + 1;
+                var seconds = Math.Round(delivered[i] / 24.0, 6);
+                JsonArray segment;
+                if (shots[i].HasDialogue)
+                {
+                    Node($"lf_dlg_{n}_load", "LoadAudio", $"Long Form: beat {n} dialogue", new JsonObject { ["audio"] = shots[i].Dialogue });
+                    var pad = Silence($"lf_dlg_{n}_silence", $"Long Form: beat {n} silence to pad the dialogue", seconds);
+                    Node($"lf_dlg_{n}_pad", "AudioConcat", $"Long Form: beat {n} dialogue + silence", new JsonObject
+                    {
+                        ["audio1"] = Link($"lf_dlg_{n}_load"), ["audio2"] = pad, ["direction"] = "after",
+                    });
+                    Node($"lf_dlg_{n}_fit", "TrimAudioDuration", $"Long Form: beat {n} dialogue fitted to the beat", new JsonObject
+                    {
+                        ["audio"] = Link($"lf_dlg_{n}_pad"), ["start_index"] = 0, ["duration"] = seconds,
+                    });
+                    segment = Link($"lf_dlg_{n}_fit");
+                }
+                else segment = Silence($"lf_dlg_{n}_quiet", $"Long Form: beat {n} has no dialogue", seconds);
+
+                if (track == null) { track = segment; continue; }
+                Node($"lf_dlg_{n}_join", "AudioConcat", $"Long Form: dialogue track to beat {n}", new JsonObject
+                {
+                    ["audio1"] = track, ["audio2"] = segment, ["direction"] = "after",
+                });
+                track = Link($"lf_dlg_{n}_join");
+            }
+            var tail = Silence("lf_dlg_tail", "Long Form: silence after the last beat", DialogueTailSeconds);
+            Node("lf_dlg_track", "AudioConcat", "Long Form: the story's dialogue track", new JsonObject
+            {
+                ["audio1"] = track, ["audio2"] = tail, ["direction"] = "after",
+            });
+            Node(DialogueTimeline, "MiniMaxH3SourceTimeline", "Long Form: dialogue track as the source timeline", new JsonObject
+            {
+                ["video_path"] = string.Empty, ["audio_path"] = string.Empty, ["embedded_audio"] = "auto", ["skip_first_frames"] = 0,
+                ["source_audio"] = Link("lf_dlg_track"),
+            });
+            return Link(DialogueTimeline);
         }
 
         private static JsonArray Link(string id, int slot = 0) => new() { id, slot };
