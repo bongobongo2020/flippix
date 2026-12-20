@@ -494,6 +494,11 @@ namespace FlipPix.UI.Services
                     // content. Unknown fields are ignored by servers that don't support them.
                     chat_template_kwargs = new { enable_thinking = false },
                     reasoning_budget = 0,
+                    // Newer llama.cpp (b13505+) only reads thinking_budget_tokens; 0 force-closes the
+                    // thinking block even for templates with no enable_thinking switch (NemoChonk's
+                    // Mistral template only has reasoning_effort low/high/max - it thought for the
+                    // whole 3000-token budget and returned empty content).
+                    thinking_budget_tokens = 0,
                     stream = false
                 };
 
@@ -607,6 +612,11 @@ namespace FlipPix.UI.Services
                     // content. Unknown fields are ignored by servers that don't support them.
                     chat_template_kwargs = new { enable_thinking = false },
                     reasoning_budget = 0,
+                    // Newer llama.cpp (b13505+) only reads thinking_budget_tokens; 0 force-closes the
+                    // thinking block even for templates with no enable_thinking switch (NemoChonk's
+                    // Mistral template only has reasoning_effort low/high/max - it thought for the
+                    // whole 3000-token budget and returned empty content).
+                    thinking_budget_tokens = 0,
                     stream = false
                 };
 
@@ -1113,6 +1123,11 @@ namespace FlipPix.UI.Services
                     // ignored by servers that don't support them.
                     chat_template_kwargs = new { enable_thinking = false },
                     reasoning_budget = 0,
+                    // Newer llama.cpp (b13505+) only reads thinking_budget_tokens; 0 force-closes the
+                    // thinking block even for templates with no enable_thinking switch (NemoChonk's
+                    // Mistral template only has reasoning_effort low/high/max - it thought for the
+                    // whole 3000-token budget and returned empty content).
+                    thinking_budget_tokens = 0,
                     stream = false
                 };
 
@@ -1337,6 +1352,9 @@ namespace FlipPix.UI.Services
                 // don't support them.
                 body["chat_template_kwargs"] = new { enable_thinking = false };
                 body["reasoning_budget"] = 0;
+                // Newer llama.cpp (b13505+) only reads thinking_budget_tokens; 0 force-closes the thinking
+                // block even for templates that have no enable_thinking switch (e.g. NemoChonk).
+                body["thinking_budget_tokens"] = 0;
             }
 
             return body;

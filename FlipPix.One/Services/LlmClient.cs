@@ -102,6 +102,8 @@ public sealed class LlmClient
             ["temperature"] = temperature,
             ["stream"] = false,
             ["chat_template_kwargs"] = new { enable_thinking = false },
+            // llama.cpp b13505+: force-closes thinking even where the template has no enable_thinking.
+            ["thinking_budget_tokens"] = 0,
         };
         if (!string.IsNullOrWhiteSpace(s.LlmModel)) body["model"] = s.LlmModel;
         // llama.cpp's repeat_penalty; OpenAI-style servers that don't know it ignore it. Never presence or
