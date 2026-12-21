@@ -318,7 +318,7 @@ namespace FlipPix.UI.ViewModels.Video
                         beat.DialoguePath = s.Beats[i].DialoguePath ?? string.Empty;
                         beat.DialogueSeconds = s.Beats[i].DialogueSeconds;
                         beat.LineText = s.Beats[i].LineText ?? string.Empty;
-                        beat.TtsEngine = s.Beats[i].TtsEngine ?? string.Empty;
+                        beat.TtsEngine = YakkinatorClient.Migrate(s.Beats[i].TtsEngine);
                         beat.TtsVoice = s.Beats[i].TtsVoice ?? string.Empty;
                         beat.VoicedFor = s.Beats[i].VoicedFor ?? string.Empty;
                     }

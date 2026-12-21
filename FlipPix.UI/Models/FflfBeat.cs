@@ -137,7 +137,7 @@ namespace FlipPix.UI.Models
 
         public bool ShowLineHint => string.IsNullOrEmpty(LineText);
 
-        /// <summary>The Yakkinator engine (indextts / echo / indic) and voice the line is spoken with.</summary>
+        /// <summary>The Yakkinator engine (omnivoice / echo / indic) and voice the line is spoken with.</summary>
         [ObservableProperty] private string _ttsEngine = string.Empty;
         [ObservableProperty] private string _ttsVoice = string.Empty;
 

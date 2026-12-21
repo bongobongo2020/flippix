@@ -24,16 +24,27 @@ namespace FlipPix.UI.Services
     /// </summary>
     public sealed class YakkinatorClient
     {
-        public const string IndexTts = "indextts";
+        public const string OmniVoice = "omnivoice";
         public const string Echo = "echo";
         public const string Indic = "indic";
+        /// <summary>IndexTTS-2: no longer offered (OmniVoice replaced it); stories and settings that name it
+        /// are read as OmniVoice.</summary>
+        private const string RetiredIndexTts = "indextts";
+
+        /// <summary>The default engine.</summary>
+        public const string DefaultEngine = OmniVoice;
 
         public static IReadOnlyList<YakEngine> Engines { get; } = new[]
         {
-            new YakEngine(IndexTts, "IndexTTS-2"),
+            // Needs a Yakkinator with the OmniVoice engine and its voice designer installed
+            new YakEngine(OmniVoice, "OmniVoice"),
             new YakEngine(Echo, "Echo-TTS"),
             new YakEngine(Indic, "Indic-Speak"),
         };
+
+        /// <summary>A saved engine id as it is offered now: IndexTTS-2 became OmniVoice; other ids are kept.</summary>
+        public static string Migrate(string? engine) =>
+            string.Equals(engine, RetiredIndexTts, StringComparison.OrdinalIgnoreCase) ? OmniVoice : engine ?? string.Empty;
 
         private static readonly HttpClient Http = new() { Timeout = Timeout.InfiniteTimeSpan };
 
@@ -88,7 +99,7 @@ namespace FlipPix.UI.Services
             }
         }
 
-        /// <summary>The voices <paramref name="engine"/> can speak with: the voice library for IndexTTS-2 and
+        /// <summary>The voices <paramref name="engine"/> can speak with: the voice library for OmniVoice and
         /// Echo-TTS (they clone a sample), the built-in speakers for Indic-Speak.</summary>
         public async Task<IReadOnlyList<string>> GetVoicesAsync(string engine, CancellationToken ct = default)
         {

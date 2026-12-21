@@ -27,7 +27,7 @@ namespace FlipPix.UI.ViewModels.Video
         public IReadOnlyList<YakEngine> YakEngines => YakkinatorClient.Engines;
 
         /// <summary>The engine and voice the page voices with — changing either sets it on every beat.</summary>
-        [ObservableProperty] private string _selectedYakEngine = YakkinatorClient.IndexTts;
+        [ObservableProperty] private string _selectedYakEngine = YakkinatorClient.DefaultEngine;
         [ObservableProperty] private string _selectedYakVoice = string.Empty;
         [ObservableProperty] private IReadOnlyList<string> _yakVoices = Array.Empty<string>();
         [ObservableProperty] private string _yakStatus = string.Empty;
@@ -59,7 +59,8 @@ namespace FlipPix.UI.ViewModels.Video
 
             // Fields, not properties: still loading, so nothing is copied onto the beats or saved back.
 #pragma warning disable MVVMTK0034
-            _selectedYakEngine = YakEngines.Any(e => e.Id == s.YakEngine) ? s.YakEngine : YakkinatorClient.IndexTts;
+            var savedEngine = YakkinatorClient.Migrate(s.YakEngine);
+            _selectedYakEngine = YakEngines.Any(e => e.Id == savedEngine) ? savedEngine : YakkinatorClient.DefaultEngine;
             _selectedYakVoice = s.YakVoice ?? string.Empty;
 #pragma warning restore MVVMTK0034
             _ = LoadYakVoicesAsync(userAsked: false);

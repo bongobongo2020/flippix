@@ -28,6 +28,26 @@ namespace FlipPix.Tests
         }
 
         [Theory]
+        [InlineData("indextts", "omnivoice")]
+        [InlineData("IndexTTS", "omnivoice")]
+        [InlineData("echo", "echo")]
+        [InlineData("indic", "indic")]
+        [InlineData("omnivoice", "omnivoice")]
+        [InlineData(null, "")]
+        public void Migrate_reads_retired_IndexTTS_as_OmniVoice(string? saved, string expected) =>
+            Assert.Equal(expected, FlipPix.UI.Services.YakkinatorClient.Migrate(saved));
+
+        [Fact]
+        public void OmniVoice_is_the_default_and_IndexTTS_is_not_offered()
+        {
+            var engines = FlipPix.UI.Services.YakkinatorClient.Engines;
+            Assert.Equal("omnivoice", FlipPix.UI.Services.YakkinatorClient.DefaultEngine);
+            Assert.Equal("omnivoice", engines[0].Id);
+            Assert.DoesNotContain(engines, e => e.Id == "indextts");
+            Assert.Equal("omnivoice", new FlipPix.Core.Models.H3FflfSettings().YakEngine);
+        }
+
+        [Theory]
         [InlineData(false)]
         [InlineData(true)]
         public void WavSeconds_reads_length_from_header(bool withList)
