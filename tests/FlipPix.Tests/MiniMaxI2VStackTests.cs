@@ -483,7 +483,7 @@ public sealed class MiniMaxI2VStackTests
     [Theory]
     [InlineData(I2VStack.Shipped, "minimax_h3_ref2va_pruned_int8_convrot")]
     [InlineData(I2VStack.Eros, "10Eros_Max_h3_TURBO-hybrid_beta4_int8_convrot")]
-    [InlineData(I2VStack.Singularity, "Minimax-h3_Singularity_ref2va_Pruned_v1.3_int8")]
+    [InlineData(I2VStack.Singularity, "Minimax-h3_Singularity_ref2va_v3_pruned_int8")]
     [InlineData(I2VStack.TaoMate, "minimax_h3_fl2va_pruned_int8_convrot")]
     [InlineData(I2VStack.Bunny, "minimax_h3_hybrid_fl2va_ref2va_b25-49-int8")]
     [InlineData(I2VStack.HyperFlow, "Minimax-h3_Singularity_ref2va_Pruned_v1.3_int8")]

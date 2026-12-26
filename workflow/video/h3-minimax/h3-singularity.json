@@ -1,7 +1,7 @@
 {
   "171:4": {
     "inputs": {
-      "unet_name": "h3-minimax/Minimax-h3_Singularity_ref2va_Pruned_v1.3_int8.safetensors",
+      "unet_name": "h3-minimax/Minimax-h3_Singularity_ref2va_v3_pruned_int8.safetensors",
       "weight_dtype": "default"
     },
     "class_type": "UNETLoader",

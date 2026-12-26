@@ -21,7 +21,8 @@ nobody in particular, with a new invented face every clip.
 So what this script keeps from the authored file is the **sampling stack**, every widget value the
 author measured that render at:
 
-    UNETLoader             h3-minimax/Minimax-h3_Singularity_ref2va_Pruned_v1.3_int8
+    UNETLoader             h3-minimax/Minimax-h3_Singularity_ref2va_v3_pruned_int8
+                           (the render was authored on Pruned_v1.3; CHECKPOINT below overrides it)
     ModelAttentionBackend  comfy kitchen attention
     MiniMaxChunkFeedForward chunks 2, seq_threshold 4096
     ModelPatchTorchSettings fp16 accumulation on
@@ -101,6 +102,9 @@ DST = os.path.join(ROOT, "workflow", "video", "h3-minimax", "h3-singularity.json
 OBJ_URL = "http://10.0.0.10:8188/object_info"
 
 OUT_SUBFOLDER = "h3_singularity"
+
+# Overrides the export's v1.3 checkpoint on purpose; everything else is still the author's.
+CHECKPOINT = "h3-minimax/Minimax-h3_Singularity_ref2va_v3_pruned_int8.safetensors"
 
 # The frame-count expression: seconds * 24, floored at 5, rounded up to the 17-frame VAE stride.
 # Read off the authored graph rather than written here, so a re-export that changes it changes this.
@@ -237,7 +241,7 @@ def build(src):
 
     # ── loaders ─────────────────────────────────────────────────────────────
     g["171:4"] = node("UNETLoader", "UNETLoader",
-                      unet_name=src["unet"], weight_dtype=src["weight_dtype"])
+                      unet_name=CHECKPOINT, weight_dtype=src["weight_dtype"])
     g["171:3"] = node("CLIPLoader", "CLIPLoader",
                       clip_name=src["clip"], type=src["clip_type"], device=src["clip_device"])
     g["171:2"] = node("VAELoader", "VAELoader", vae_name=src["video_vae"])

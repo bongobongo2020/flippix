@@ -117,7 +117,7 @@ namespace FlipPix.UI.ViewModels.Video
             if (_useSingularity)
             {
                 OfferShippedModel();
-                if (storedModel.Length == 0 || storedModel == base.ShippedModel)
+                if (storedModel.Length == 0 || storedModel == base.ShippedModel || storedModel == RetiredSingularityModel)
                     SelectedDiffusionModel = SingularityModel;
             }
             // The VR checkbox is read here, not in the base constructor, because the base cannot see it —
@@ -181,6 +181,11 @@ namespace FlipPix.UI.ViewModels.Video
         /// box is ticked. It is a <b>ref2va</b> model — which is what makes the swap honest, because the
         /// whole pipeline conditions on cast reference photographs.</summary>
         public const string SingularityModel =
+            "h3-minimax/Minimax-h3_Singularity_ref2va_v3_pruned_int8.safetensors";
+
+        /// <summary>What this stack shipped before V3. A choice saved under it was the default of its day,
+        /// not a pick, so it moves to <see cref="SingularityModel"/> rather than staying on a retired file.</summary>
+        private const string RetiredSingularityModel =
             "h3-minimax/Minimax-h3_Singularity_ref2va_Pruned_v1.3_int8.safetensors";
 
         /// <summary>The Singularity graph's own first pass: ten steps of <c>euler</c>/<c>simple</c>,
@@ -494,7 +499,7 @@ namespace FlipPix.UI.ViewModels.Video
         /// 🌹🎯 H3 Eros one.
         ///
         /// <para><b>What actually changes.</b> The checkpoint
-        /// (<c>Minimax-h3_Singularity_ref2va_Pruned_v1.3_int8</c>), its CLIP and video VAE, the model
+        /// (<c>Minimax-h3_Singularity_ref2va_v3_pruned_int8</c>), its CLIP and video VAE, the model
         /// patches the author measured it with (comfy-kitchen attention, chunked feed-forward at 2/4096,
         /// fp16 accumulation, sigma shift 12/3) and the first pass's sampler and step count —
         /// <c>euler</c>/<c>simple</c> at ten steps rather than <c>er_sde</c>/<c>beta</c> at twelve.</para>

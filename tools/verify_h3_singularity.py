@@ -298,7 +298,7 @@ def main():
     # One story clip as 🗂️ H3 Batch queues it: two characters, four panels each way, the tab's own
     # canvas dials. The VR case is the same clip with the checkbox ticked.
     flat = dict(prompt="A woman crosses the rain-slicked alley. <Picture 1>",
-                model="h3-minimax/Minimax-h3_Singularity_ref2va_Pruned_v1.3_int8.safetensors",
+                model="h3-minimax/Minimax-h3_Singularity_ref2va_v3_pruned_int8.safetensors",
                 refs=["char1_front.png", "char1_side.png", "char2_front.png"],
                 seconds=8.0, first_pass_steps=10, aspect="16:9 (Widescreen)",
                 preview_megapixels=0.15, megapixels=1.0, upscale_steps=4, rife=True)

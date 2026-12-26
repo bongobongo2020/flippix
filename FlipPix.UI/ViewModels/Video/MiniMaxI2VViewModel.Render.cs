@@ -57,7 +57,7 @@ namespace FlipPix.UI.ViewModels.Video
         public const string ErosModel = "h3-minimax/10Eros_Max_h3_TURBO-hybrid_beta4_int8_convrot.safetensors";
 
         /// <summary>✴️ h3-singularity.json's checkpoint.</summary>
-        public const string SingularityModel = "h3-minimax/Minimax-h3_Singularity_ref2va_Pruned_v1.3_int8.safetensors";
+        public const string SingularityModel = "h3-minimax/Minimax-h3_Singularity_ref2va_v3_pruned_int8.safetensors";
 
         /// <summary>🍥 h3-taomate.json's checkpoint: the fl2va base the relay hands off from.</summary>
         public const string TaoMateModel = "h3-minimax/minimax_h3_fl2va_pruned_int8_convrot.safetensors";
